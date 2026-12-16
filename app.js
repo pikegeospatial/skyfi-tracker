@@ -10,7 +10,7 @@
   const OLD_STATE_STORE = "skyfiTracker.state";
   const PAGE_SIZE = 100, MAX_PAGES = 30, LOOKUPS_PER_RUN = 40, LOOKUP_PARALLEL = 3;
   const FULL_W = 340, FULL_H = 540;   // default window size
-  const MINI_W = 250, MINI_H = 44;    // mini mode (always-on-top window content)
+  const MINI_W = 300, MINI_ROW = 26, MINI_PAD = 14, MINI_MAX_ROWS = 6; // mini mode (always-on-top window content)
   const READY = new Set(["DELIVERY_COMPLETED"]);
   const FAILED = new Set(["PAYMENT_FAILED", "PLATFORM_FAILED", "PROVIDER_FAILED", "PROCESSING_FAILED", "DELIVERY_FAILED"]);
   const STAGES = {
@@ -347,7 +347,11 @@
     const all = allOrders();
     const iso = all.filter((o) => state.isolated.includes(o.orderId));
     const set = iso.length ? iso : all;
-    return { set, isolated: iso.length > 0, ready: set.filter((o) => orderState(o) === "ready").length };
+    const imgs = (o) => ({ ready: o.items.filter((i) => i.state === "ready").length, total: o.items.length });
+    const rows = iso.length ? iso.map((o) => ({ name: orderTitle(o), code: o.orderCode || o.orderId, ...imgs(o) }))
+      : [{ name: "All orders", code: "", ...set.map(imgs).reduce((a, b) => ({ ready: a.ready + b.ready, total: a.total + b.total }), { ready: 0, total: 0 }) }];
+    const imgReady = rows.reduce((a, r) => a + r.ready, 0), imgTotal = rows.reduce((a, r) => a + r.total, 0);
+    return { set, isolated: iso.length > 0, ready: set.filter((o) => orderState(o) === "ready").length, rows, imgReady, imgTotal };
   }
 
   // ---------------- rendering ----------------
@@ -419,15 +423,32 @@
     box.innerHTML = list.map((o) => card(o, isoView)).join("");
     box.scrollTop = top;
   }
+  let miniRowCount = 0;
+  const miniHeight = (n) => Math.min(n, MINI_MAX_ROWS + 1) * MINI_ROW + MINI_PAD;
   function renderMini() {
     const w = watched();
-    const total = w.set.length, r = w.ready;
-    const cls = !total ? "" : r === total ? "ok" : r ? "part" : "none";
-    const m = $("mini");
-    m.classList.remove("ok", "part", "none"); if (cls) m.classList.add(cls);
-    $("mini-text").innerHTML = total ? `<b>${r}/${total}</b> orders ready` : "No orders";
-    $("mini-sub").textContent = busy ? "checking…" : state.lastError ? "check failed" : (w.isolated ? "isolated" : "");
-    m.title = `${r} of ${total} ${w.isolated ? "isolated " : ""}orders fully available · checked ${ago(state.lastChecked)} · click to expand`;
+    const shown = w.rows.slice(0, MINI_MAX_ROWS);
+    const lines = shown.map((r) => {
+      const cls = !r.total ? "" : r.ready === r.total ? "ok" : r.ready ? "part" : "none";
+      return `<span class="mini-row ${cls}" title="${esc(r.name)}${r.code ? " · " + esc(r.code) : ""}">
+        <span class="mini-dot"></span><span class="mini-name">${esc(r.name)}</span>
+        <span class="mini-text"><b>${r.ready}/${r.total}</b> image${r.total === 1 ? "" : "s"} ready</span></span>`;
+    });
+    if (w.rows.length > shown.length) lines.push(`<span class="mini-row more">+${w.rows.length - shown.length} more isolated</span>`);
+    const status = busy ? "checking…" : state.lastError ? "check failed" : "";
+    $("mini-rows").innerHTML = lines.join("");
+    $("mini-sub").textContent = status;
+    $("mini-sub").hidden = !status;
+    $("mini").title = `${w.isolated ? "Isolated orders" : "All orders"} · checked ${ago(state.lastChecked)} · click to expand`;
+    if (mini && lines.length !== miniRowCount) { miniRowCount = lines.length; fitMini(); }
+  }
+  // Grow or shrink the mini window to fit one line per isolated order.
+  function fitMini() {
+    const h = miniHeight(Math.max(1, miniRowCount));
+    try {
+      if (pipWin) pipWin.resizeTo(MINI_W, h + 30);
+      else if (standalone()) window.resizeTo(MINI_W + 16, h + 60);
+    } catch (e) { /* resizing needs a click in some browsers */ }
   }
   function statusLine() {
     if (!key) return "Not connected";
@@ -460,7 +481,7 @@
     // Taskbar / tab title doubles as a glanceable count.
     if (on && state.lastChecked) {
       const w = watched();
-      const t = `${flashUntilSeen ? "● " : ""}${w.ready}/${w.set.length} ready · SkyFi Tracker`;
+      const t = `${flashUntilSeen ? "● " : ""}${w.imgReady}/${w.imgTotal} images ready · SkyFi Tracker`;
       document.title = t; if (pipWin) pipWin.document.title = t;
     } else document.title = "SkyFi Order Tracker";
   }
@@ -496,9 +517,11 @@
     if (on === mini) return;
     mini = on;
     if (on) {
-      if (pipWin) { try { pipWin.resizeTo(MINI_W, MINI_H + 30); } catch (e) { /* ignore */ } }
+      miniRowCount = Math.min(watched().rows.length, MINI_MAX_ROWS + 1);
+      const h = miniHeight(miniRowCount);
+      if (pipWin) { try { pipWin.resizeTo(MINI_W, h + 30); } catch (e) { /* ignore */ } }
       else if ("documentPictureInPicture" in window) {
-        try { await openPip(MINI_W, MINI_H, "mini"); } catch (e) { sizeMain(true); }
+        try { await openPip(MINI_W, h, "mini"); } catch (e) { sizeMain(true); }
       } else sizeMain(true);
     } else {
       if (pipWin && pipKind === "mini") { pipWin.close(); return; }
@@ -511,7 +534,7 @@
   function sizeMain(small) {
     if (!standalone()) return;
     try {
-      if (small) { savedSize = [window.outerWidth, window.outerHeight]; window.resizeTo(MINI_W + 30, MINI_H + 60); }
+      if (small) { savedSize = [window.outerWidth, window.outerHeight]; window.resizeTo(MINI_W + 16, miniHeight(miniRowCount) + 60); }
       else { const [w, h] = savedSize || [FULL_W, FULL_H]; window.resizeTo(w, h); }
     } catch (e) { /* not allowed */ }
   }

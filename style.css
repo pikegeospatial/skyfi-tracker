@@ -165,17 +165,22 @@ input[type="search"]::-webkit-search-cancel-button { filter: invert(.7); }
 
 .app.is-mini > :not(.mini) { display: none !important; }
 .app.is-mini { justify-content: center; }
-.mini { display: flex; align-items: center; gap: 8px; width: 100%; height: 100%; min-height: 36px; padding: 0 12px; border: 0;
+.mini { display: flex; align-items: center; gap: 8px; width: 100%; height: 100%; min-height: 36px; padding: 7px 10px 7px 12px; border: 0;
   background: var(--bg); color: var(--text-2); text-align: left; }
+.mini-rows { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+.mini-row { display: flex; align-items: center; gap: 8px; height: 26px; min-width: 0; }
+.mini-row.more { padding-left: 17px; font-size: 10.5px; color: #71717A; }
 .mini-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; background: #52525B; }
-.mini.ok .mini-dot { background: var(--green); box-shadow: 0 0 0 3px rgba(74,222,128,.14); }
-.mini.part .mini-dot { background: var(--gold); box-shadow: 0 0 0 3px rgba(234,167,27,.14); }
-.mini.none .mini-dot { background: var(--red); box-shadow: 0 0 0 3px rgba(248,113,113,.14); }
-.mini-text { font-size: 12px; font-weight: 600; white-space: nowrap; }
-.mini.ok .mini-text b { color: var(--green-text); }
-.mini.part .mini-text b { color: var(--gold-hi); }
-.mini.none .mini-text b { color: var(--red-text); }
-.mini-sub { flex: 1; min-width: 0; font-size: 10.5px; color: #71717A; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mini-row.ok .mini-dot { background: var(--green); box-shadow: 0 0 0 3px rgba(74,222,128,.14); }
+.mini-row.part .mini-dot { background: var(--gold); box-shadow: 0 0 0 3px rgba(234,167,27,.14); }
+.mini-row.none .mini-dot { background: var(--red); box-shadow: 0 0 0 3px rgba(248,113,113,.14); }
+.mini-name { flex: 1; min-width: 0; font-size: 11.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mini-text { flex-shrink: 0; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.mini-row.ok .mini-text b { color: var(--green-text); }
+.mini-row.part .mini-text b { color: var(--gold-hi); }
+.mini-row.none .mini-text b { color: var(--red-text); }
+.mini-side { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex-shrink: 0; }
+.mini-sub { font-size: 10px; color: #71717A; white-space: nowrap; }
 .mini-ico { width: 12px; height: 12px; flex-shrink: 0; fill: none; stroke: #71717A; stroke-width: 2; stroke-linecap: round; }
 .mini:hover .mini-ico { stroke: var(--text); }
 .mini.flash .mini-dot { animation: pulse 1.2s ease-in-out 4; }
