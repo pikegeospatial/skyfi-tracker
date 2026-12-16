@@ -1,5 +1,5 @@
 // Caches the app's own files so the installed app opens fast. SkyFi API calls are never cached.
-const CACHE = "skyfi-tracker-v1";
+const CACHE = "skyfi-tracker-v2";
 const FILES = ["./", "index.html", "style.css", "app.js", "skyfi-mark.png", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", (e) => {

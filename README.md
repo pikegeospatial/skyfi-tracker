@@ -42,14 +42,20 @@ widgets pick up the new version the next time they're reopened.
 3. Paste your SkyFi API key (SkyFi → **My Profile → API Keys Management**, SkyFi Pro)
    and click **Connect**.
 4. Click **Turn on** when asked about desktop alerts, and allow notifications.
-5. Paste an order number and click **Track**.
+5. All your orders load automatically, including team orders placed by others in your SkyFi org.
+   Type in the find box to filter by order number or place.
 
 Optional:
-- Click the **pin** button to pop the tracker out as a small window that stays on top
+- Click the **target** icon on an order to isolate it, then the **Isolate** button to show
+  only those orders, fully expanded.
+- Click the **mini** button (small box icon) for a tiny always-on-top strip showing
+  "X/Y orders ready" (your isolated orders if you have any, otherwise all orders).
+  Green = all ready, gold = some, red = none. Click the strip to expand again.
+- Click the **pin** button to pop the full tracker out as a window that stays on top
   of everything. Keep the main tracker window open (minimized is fine).
 - **Start with Windows (Edge):** go to `edge://apps`, open the app's **…** menu and
   turn on **Auto-start on device login**.
-- Click **Log out** (top-right) to remove your key and tracked orders from that
+- Click **Log out** (top-right) to remove your key and saved order list from that
   browser and return to the API key screen.
 
 ---
