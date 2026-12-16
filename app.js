@@ -368,8 +368,8 @@
   function itemSide(it) {
     if (it.state === "ready") {
       if (!it.readyAt) {
-        const t = it.lookupDone ? "time not reported" : "getting time…";
-        return `<span class="state ready">Available</span><span class="z dim">${t}</span>`;
+        if (it.lookupDone) return `<span class="state ready">Available</span>`;
+        return `<span class="state ready">Available</span><span class="z dim">getting time…</span>`;
       }
       const approx = it.readySource === "detected";
       const tip = approx ? ' title="SkyFi didn&#39;t report the exact time, so this is when the tracker first saw it available."' : "";
@@ -436,7 +436,7 @@
   }
   function miniItem(it) {
     let side;
-    if (it.state === "ready") side = `<span class="mi-st ready">${it.readyAt ? esc((it.readySource === "detected" ? "≈ " : "") + zShort(it.readyAt)) : "Available"}</span><span class="mi-loc">${it.readyAt ? esc(local(it.readyAt)) : (it.lookupDone ? "time not reported" : "getting time…")}</span>`;
+    if (it.state === "ready") side = `<span class="mi-st ready">${it.readyAt ? esc((it.readySource === "detected" ? "≈ " : "") + zShort(it.readyAt)) : "Available"}</span><span class="mi-loc">${it.readyAt ? esc(local(it.readyAt)) : (it.lookupDone ? "" : "getting time…")}</span>`;
     else if (it.state === "failed") side = `<span class="mi-st failed">Failed</span>`;
     else side = `<span class="mi-st pending">${esc(it.stage || "Pending")}</span>${it.estimate ? `<span class="mi-loc">est. ${esc(zDay(it.estimate))}</span>` : ""}`;
     return `<div class="mini-item"><span class="light ${esc(it.state)}" aria-hidden="true"></span>
@@ -479,10 +479,20 @@
       else if (standalone()) window.resizeTo(MINI_W + 16, h + 60);
     } catch (e) { /* resizing needs a click in some browsers */ }
   }
+  // Remember where the small strip sat before an order was expanded, and put it back there when it collapses.
+  let miniAnchor = null;
+  const miniWin = () => pipWin || (standalone() ? window : null);
   function toggleMiniOrder(id) {
+    const win = miniWin();
+    if (!miniOpen && win) miniAnchor = { x: win.screenX, y: win.screenY };
     miniOpen = miniOpen === id ? null : id;
     renderMini();
     if (miniOpen) fillReadyTimes();
+    else if (win && miniAnchor) {
+      const { x, y } = miniAnchor;
+      const back = () => { try { if (win.screenX !== x || win.screenY !== y) win.moveTo(x, y); } catch (e) { /* not allowed */ } };
+      back(); setTimeout(back, 80); setTimeout(back, 250);
+    }
   }
   function statusLine() {
     if (!key) return "Not connected";
