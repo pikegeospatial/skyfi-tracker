@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src https://app.skyfi.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#09090B">
+<title>SkyFi Order Tracker</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <header class="bar">
+    <div class="brand">
+      <img src="skyfi-mark.png" alt="SkyFi" class="mark">
+      <span class="sep" aria-hidden="true"></span>
+      <div class="titles">
+        <h1>Order Tracker</h1>
+        <span id="status-line" class="muted small">Not connected</span>
+      </div>
+    </div>
+    <div class="tools">
+      <button id="btn-refresh" class="icon-btn" aria-label="Refresh now" title="Refresh now" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>
+      </button>
+      <button id="btn-pin" class="icon-btn" aria-label="Pop out as always-on-top widget" title="Pop out as always-on-top widget" aria-pressed="false" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17v5"/><path d="M9 3h6l-1 6 4 4H6l4-4z"/></svg>
+      </button>
+      <button id="btn-settings" class="icon-btn" aria-label="Settings" title="Settings" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>
+      </button>
+      <button id="btn-logout" class="icon-btn" aria-label="Log out" title="Log out" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Enter API key -->
+  <section id="view-setup" class="view" hidden>
+    <form id="key-form" class="setup">
+      <h2>Connect your SkyFi account</h2>
+      <p class="muted">Paste your SkyFi API key. You'll find it in SkyFi under <b>My Profile → API Keys Management</b> (SkyFi Pro accounts).</p>
+      <label for="key-input" class="label">API key</label>
+      <div class="field">
+        <input id="key-input" type="password" autocomplete="off" spellcheck="false" placeholder="Paste API key…">
+        <button id="btn-show-key" class="ghost small-btn" type="button" aria-pressed="false">Show</button>
+      </div>
+      <button id="btn-connect" class="primary wide" type="submit">Connect</button>
+      <p id="setup-error" class="error" role="alert" hidden></p>
+      <ul class="notes">
+        <li>Your key is saved in this browser only, until you log out.</li>
+        <li>It's sent only to app.skyfi.com. There's no other server.</li>
+        <li>Read-only: this tracker can't place, change or cancel orders.</li>
+      </ul>
+    </form>
+  </section>
+
+  <!-- Tracker -->
+  <section id="view-main" class="view" hidden>
+    <div class="track">
+      <label for="order-input" class="label">Track an order</label>
+      <form id="track-form" class="field gold">
+        <input id="order-input" type="text" autocomplete="off" spellcheck="false" placeholder="Paste order number…">
+        <button id="btn-track" class="primary" type="submit">Track</button>
+      </form>
+      <p id="track-error" class="error" role="alert" hidden></p>
+    </div>
+    <div id="alerts-banner" class="banner gold-banner" hidden>
+      <span>Turn on desktop alerts to get a pop-up when imagery is ready.</span>
+      <button id="btn-alerts" class="primary">Turn on</button>
+    </div>
+    <div id="chips" class="chips"></div>
+    <div id="sync-error" class="banner" role="status" hidden></div>
+    <div id="toasts" class="toasts" aria-live="assertive"></div>
+    <div class="section-label">My orders</div>
+    <div id="orders" class="orders" aria-live="polite"></div>
+  </section>
+
+  <!-- Settings -->
+  <section id="view-settings" class="drawer" hidden aria-label="Settings">
+    <div class="drawer-head">
+      <h2>Settings</h2>
+      <button id="btn-close-settings" class="icon-btn" aria-label="Close settings">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="setting">
+      <span class="label">Account</span>
+      <span id="account" class="value">—</span>
+    </div>
+    <div class="setting">
+      <label for="poll" class="label">Check SkyFi every</label>
+      <select id="poll">
+        <option value="2">2 minutes</option>
+        <option value="5">5 minutes</option>
+        <option value="10">10 minutes</option>
+        <option value="15">15 minutes</option>
+        <option value="30">30 minutes</option>
+      </select>
+    </div>
+    <div class="setting row">
+      <span class="label">Desktop alerts</span>
+      <span id="alerts-state" class="value">—</span>
+    </div>
+    <div class="setting">
+      <span class="label">Local time zone (from this computer)</span>
+      <span id="tz" class="value">—</span>
+    </div>
+    <button id="btn-logout-2" class="danger wide">Log out</button>
+    <p class="muted small">Logging out removes your API key and tracked orders from this browser.</p>
+  </section>
+
+  <footer class="foot">
+    <span id="foot-tz" class="muted small">Local time: —</span>
+    <a href="https://app.skyfi.com/orders" target="_blank" rel="noopener noreferrer" class="small">View my orders ↗</a>
+  </footer>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
