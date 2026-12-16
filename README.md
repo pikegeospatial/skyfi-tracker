@@ -62,8 +62,8 @@ Optional:
 
 ## Good to know
 
-- **It checks SkyFi only while its window is open** (minimized is fine). It checks every
-  5 minutes by default; change that in Settings.
+- **It checks SkyFi only while its window is open** (minimized is fine). It checks
+  every minute by default; change that in Settings.
 - **Key storage:** the key is saved in the browser profile on that computer until you
   log out. Anyone who can use that browser profile could use it, so log out on shared
   computers.

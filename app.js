@@ -10,12 +10,13 @@
   const OLD_STATE_STORE = "skyfiTracker.state";
   const PAGE_SIZE = 100, MAX_PAGES = 30, LOOKUPS_PER_RUN = 40, LOOKUP_PARALLEL = 3;
   const FULL_W = 340, FULL_H = 540;   // default window size
-  const MINI_W = 300, MINI_ROW = 26, MINI_PAD = 14, MINI_MAX_ROWS = 6; // mini mode (always-on-top window content)
-  const READY = new Set(["DELIVERY_COMPLETED"]);
+  const MINI_W = 320, MINI_ROW = 26, MINI_PAD = 14, MINI_MAX_ROWS = 6, MINI_ITEM = 38, MINI_LIST_MAX = 228; // mini mode (always-on-top window content)
+  // PROCESSING_COMPLETE is final for orders with no delivery destination; the image is viewable in SkyFi from then on.
+  const READY = new Set(["DELIVERY_COMPLETED", "PROCESSING_COMPLETE"]);
   const FAILED = new Set(["PAYMENT_FAILED", "PLATFORM_FAILED", "PROVIDER_FAILED", "PROCESSING_FAILED", "DELIVERY_FAILED"]);
   const STAGES = {
     CREATED: "Order placed", STARTED: "Started", PROVIDER_PENDING: "With provider", PROVIDER_COMPLETE: "Captured",
-    PROCESSING_PENDING: "Processing", PROCESSING_COMPLETE: "Processed", INTERNAL_IMAGE_PROCESSING_PENDING: "Processing",
+    PROCESSING_PENDING: "Processing", PROCESSING_COMPLETE: "Available", INTERNAL_IMAGE_PROCESSING_PENDING: "Processing",
     DELIVERY_PENDING: "Delivering", DELIVERY_COMPLETED: "Available",
   };
   const MONTHS = ["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"];
@@ -26,12 +27,13 @@
   const expanded = new Set();
 
   // ---------------- storage ----------------
-  const blankState = () => ({ orders: {}, items: {}, isolated: [], view: "all", pollMinutes: 5,
+  const blankState = () => ({ orders: {}, items: {}, isolated: [], view: "all", pollMinutes: 1, pollDefault: 1,
     lastChecked: null, lastError: null, account: null, orgIds: [] });
   function store(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) { /* storage blocked */ } }
   function read(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   let key = read(KEY_STORE);
   let state = (() => { try { return { ...blankState(), ...JSON.parse(read(STATE_STORE) || "{}") }; } catch (e) { return blankState(); } })();
+  if (state.pollDefault !== 1) { state.pollMinutes = 1; state.pollDefault = 1; } // new default: check every minute
   store(OLD_STATE_STORE, null); // v1 kept a hand-picked list; v2 loads every order
   const save = () => store(STATE_STORE, JSON.stringify(state));
   let busy = false, pollTimer = null, accountChecked = false, lookupRunning = false;
@@ -136,7 +138,7 @@
   function completedAt(detail) {
     const stamps = ((detail && detail.events) || [])
       .filter((e) => READY.has(e.status) && validDate(e.timestamp)).map((e) => new Date(e.timestamp).getTime());
-    return stamps.length ? new Date(Math.max(...stamps)).toISOString() : null;
+    return stamps.length ? new Date(Math.min(...stamps)).toISOString() : null; // first moment it became available
   }
 
   // ---------------- merging a fresh order list into state ----------------
@@ -347,9 +349,9 @@
     const all = allOrders();
     const iso = all.filter((o) => state.isolated.includes(o.orderId));
     const set = iso.length ? iso : all;
-    const imgs = (o) => ({ ready: o.items.filter((i) => i.state === "ready").length, total: o.items.length });
-    const rows = iso.length ? iso.map((o) => ({ name: orderTitle(o), code: o.orderCode || o.orderId, ...imgs(o) }))
-      : [{ name: "All orders", code: "", ...set.map(imgs).reduce((a, b) => ({ ready: a.ready + b.ready, total: a.total + b.total }), { ready: 0, total: 0 }) }];
+    const imgs = (o) => ({ ready: o.items.filter((i) => i.state === "ready").length, failed: o.items.filter((i) => i.state === "failed").length, total: o.items.length });
+    const rows = iso.length ? iso.map((o) => ({ id: o.orderId, items: o.items, name: orderTitle(o), code: o.orderCode || o.orderId, ...imgs(o) }))
+      : [{ name: "All orders", code: "", ...set.map(imgs).reduce((a, b) => ({ ready: a.ready + b.ready, failed: a.failed + b.failed, total: a.total + b.total }), { ready: 0, failed: 0, total: 0 }) }];
     const imgReady = rows.reduce((a, r) => a + r.ready, 0), imgTotal = rows.reduce((a, r) => a + r.total, 0);
     return { set, isolated: iso.length > 0, ready: set.filter((o) => orderState(o) === "ready").length, rows, imgReady, imgTotal };
   }
@@ -423,32 +425,64 @@
     box.innerHTML = list.map((o) => card(o, isoView)).join("");
     box.scrollTop = top;
   }
-  let miniRowCount = 0;
-  const miniHeight = (n) => Math.min(n, MINI_MAX_ROWS + 1) * MINI_ROW + MINI_PAD;
+  let miniOpen = null, miniLastH = 0;
+  // Height of the mini content: one line per order, plus the opened order's image list.
+  function miniHeight(w) {
+    w = w || watched();
+    const rows = Math.min(w.rows.length, MINI_MAX_ROWS + (w.rows.length > MINI_MAX_ROWS ? 1 : 0)) || 1;
+    const open = w.rows.find((r) => r.id && r.id === miniOpen);
+    const list = open ? Math.min(Math.max(open.items.length, 1) * MINI_ITEM, MINI_LIST_MAX) + 8 : 0;
+    return rows * MINI_ROW + list + MINI_PAD;
+  }
+  function miniItem(it) {
+    let side;
+    if (it.state === "ready") side = `<span class="mi-st ready">${it.readyAt ? esc((it.readySource === "detected" ? "≈ " : "") + zShort(it.readyAt)) : "Available"}</span><span class="mi-loc">${it.readyAt ? esc(local(it.readyAt)) : (it.lookupDone ? "time not reported" : "getting time…")}</span>`;
+    else if (it.state === "failed") side = `<span class="mi-st failed">Failed</span>`;
+    else side = `<span class="mi-st pending">${esc(it.stage || "Pending")}</span>${it.estimate ? `<span class="mi-loc">est. ${esc(zDay(it.estimate))}</span>` : ""}`;
+    return `<div class="mini-item"><span class="light ${esc(it.state)}" aria-hidden="true"></span>
+      <span class="mi-main"><span class="mi-name" title="${esc(it.name)}">${esc(it.name)}</span><span class="mi-sub">${esc(itemSub(it))}</span></span>
+      <span class="mi-side">${side}</span></div>`;
+  }
   function renderMini() {
     const w = watched();
+    if (miniOpen && !w.rows.some((r) => r.id === miniOpen)) miniOpen = null;
     const shown = w.rows.slice(0, MINI_MAX_ROWS);
+    const oldList = $("mini-rows").querySelector(".mini-items");
+    const keepScroll = oldList ? oldList.scrollTop : 0;
     const lines = shown.map((r) => {
-      const cls = !r.total ? "" : r.ready === r.total ? "ok" : r.ready ? "part" : "none";
-      return `<span class="mini-row ${cls}" title="${esc(r.name)}${r.code ? " · " + esc(r.code) : ""}">
+      const cls = !r.total ? "" : r.ready === r.total ? "ok" : r.ready ? "part" : r.failed === r.total ? "fail" : "none";
+      const open = r.id && r.id === miniOpen;
+      const head = `<button class="mini-row ${cls}${open ? " open" : ""}" ${r.id ? `data-mini-order="${esc(r.id)}" aria-expanded="${open}"` : "data-mini-exit"}
+          title="${esc(r.name)}${r.code ? " · " + esc(r.code) : ""} · ${r.id ? (open ? "click to collapse" : "click to see each image") : "click to open the full tracker"}">
         <span class="mini-dot"></span><span class="mini-name">${esc(r.name)}</span>
-        <span class="mini-text"><b>${r.ready}/${r.total}</b> image${r.total === 1 ? "" : "s"} ready</span></span>`;
+        <span class="mini-text"><b>${r.ready}/${r.total}</b> image${r.total === 1 ? "" : "s"} ready</span>
+        ${r.id ? `<svg class="mini-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>` : ""}</button>`;
+      const list = open ? `<div class="mini-items">${r.items.map(miniItem).join("") || '<div class="mini-item"><span class="mi-sub">No images in this order.</span></div>'}</div>` : "";
+      return head + list;
     });
-    if (w.rows.length > shown.length) lines.push(`<span class="mini-row more">+${w.rows.length - shown.length} more isolated</span>`);
+    if (w.rows.length > shown.length) lines.push(`<button class="mini-row more" data-mini-exit>+${w.rows.length - shown.length} more isolated · open tracker</button>`);
     const status = busy ? "checking…" : state.lastError ? "check failed" : "";
     $("mini-rows").innerHTML = lines.join("");
+    const newList = $("mini-rows").querySelector(".mini-items");
+    if (newList) newList.scrollTop = keepScroll;
     $("mini-sub").textContent = status;
     $("mini-sub").hidden = !status;
-    $("mini").title = `${w.isolated ? "Isolated orders" : "All orders"} · checked ${ago(state.lastChecked)} · click to expand`;
-    if (mini && lines.length !== miniRowCount) { miniRowCount = lines.length; fitMini(); }
+    $("mini").title = `${w.isolated ? "Isolated orders" : "All orders"} · checked ${ago(state.lastChecked)}`;
+    const h = miniHeight(w);
+    if (mini && h !== miniLastH) { miniLastH = h; fitMini(h); }
   }
-  // Grow or shrink the mini window to fit one line per isolated order.
-  function fitMini() {
-    const h = miniHeight(Math.max(1, miniRowCount));
+  // Grow or shrink the mini window to fit its content.
+  function fitMini(h) {
+    h = h || miniHeight();
     try {
       if (pipWin) pipWin.resizeTo(MINI_W, h + 30);
       else if (standalone()) window.resizeTo(MINI_W + 16, h + 60);
     } catch (e) { /* resizing needs a click in some browsers */ }
+  }
+  function toggleMiniOrder(id) {
+    miniOpen = miniOpen === id ? null : id;
+    renderMini();
+    if (miniOpen) fillReadyTimes();
   }
   function statusLine() {
     if (!key) return "Not connected";
@@ -517,8 +551,8 @@
     if (on === mini) return;
     mini = on;
     if (on) {
-      miniRowCount = Math.min(watched().rows.length, MINI_MAX_ROWS + 1);
-      const h = miniHeight(miniRowCount);
+      miniOpen = null;
+      const h = miniHeight(); miniLastH = h;
       if (pipWin) { try { pipWin.resizeTo(MINI_W, h + 30); } catch (e) { /* ignore */ } }
       else if ("documentPictureInPicture" in window) {
         try { await openPip(MINI_W, h, "mini"); } catch (e) { sizeMain(true); }
@@ -534,7 +568,7 @@
   function sizeMain(small) {
     if (!standalone()) return;
     try {
-      if (small) { savedSize = [window.outerWidth, window.outerHeight]; window.resizeTo(MINI_W + 16, miniHeight(miniRowCount) + 60); }
+      if (small) { savedSize = [window.outerWidth, window.outerHeight]; window.resizeTo(MINI_W + 16, miniHeight() + 60); }
       else { const [w, h] = savedSize || [FULL_W, FULL_H]; window.resizeTo(w, h); }
     } catch (e) { /* not allowed */ }
   }
@@ -560,7 +594,9 @@
       render(); if (expanded.has(id)) fillReadyTimes();
       return;
     }
-    if (t.closest("#mini")) { setMini(false); return; }
+    const mo = t.closest("[data-mini-order]");
+    if (mo) { toggleMiniOrder(mo.dataset.miniOrder); return; }
+    if (t.closest("[data-mini-exit]") || t.closest("#btn-mini-exit")) { setMini(false); return; }
     if (t.closest("#btn-mini")) { setMini(true); return; }
     if (t.closest("#btn-isolate")) { setView(state.view === "isolate" ? "all" : "isolate"); return; }
     if (t.closest("#btn-refresh")) { refresh(); return; }
@@ -601,7 +637,7 @@
       if (!hits.length) return showErr($("track-error"), `No order matching '${q}' among ${all.length} orders. Press refresh if you just placed it.`);
       if (hits.length === 1) { expanded.add(hits[0].orderId); render(); fillReadyTimes(); }
     });
-    $("poll").addEventListener("change", (e) => { state.pollMinutes = Number(e.target.value) || 5; save(); render(); schedule(); });
+    $("poll").addEventListener("change", (e) => { state.pollMinutes = Number(e.target.value) || 1; save(); render(); schedule(); });
     $("tz").textContent = `${TZ} (${local(new Date().toISOString()).split(" ").pop()})`;
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") {

@@ -87,11 +87,12 @@
   </section>
 
   <!-- Mini mode -->
-<button id="mini" class="mini" hidden title="Click to expand">
-    <span id="mini-rows" class="mini-rows"></span>
-    <span class="mini-side"><span id="mini-sub" class="mini-sub" hidden></span>
-    <svg class="mini-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></span>
-  </button>
+<div id="mini" class="mini" hidden>
+    <div id="mini-rows" class="mini-rows"></div>
+    <div class="mini-side"><button id="btn-mini-exit" class="mini-exit" title="Open the full tracker" aria-label="Open the full tracker">
+      <svg class="mini-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button>
+      <span id="mini-sub" class="mini-sub" hidden></span></div>
+  </div>
 
   <!-- Settings -->
   <section id="view-settings" class="drawer" hidden aria-label="Settings">
@@ -108,6 +109,7 @@
     <div class="setting">
       <label for="poll" class="label">Check SkyFi every</label>
       <select id="poll">
+        <option value="1">1 minute</option>
         <option value="2">2 minutes</option>
         <option value="5">5 minutes</option>
         <option value="10">10 minutes</option>
